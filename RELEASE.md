@@ -21,6 +21,10 @@ See the [PyPI setup guide](https://docs.pypi.org/trusted-publishers/creating-a-p
 Configure the GitHub `pypi` environment for trusted release deployments.
 No long-lived PyPI token is required.
 
+## First publication without a GitHub release
+
+Open the [publish workflow](https://github.com/ChrisAicher/ShizuPy/actions/workflows/publish.yml), choose **Run workflow** on `main`, and enter the version tag from `pyproject.toml` (for example `v0.1.1`). The same build, tests and Trusted Publishing checks apply. Each package version can be published only once.
+
 ## Checklist
 
 1. Confirm the licence and review changes.
