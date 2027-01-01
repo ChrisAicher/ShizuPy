@@ -8,7 +8,7 @@
 - **Localhost only** — communication stays on the device.
 
 > [!IMPORTANT]
-> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Contact access must be explicitly enabled on the Termux server. A basic status check is also available. Arbitrary shell commands are not exposed by the API.
+> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Contact access must be explicitly enabled on the Termux server. A basic status check is also available. Arbitrary shell commands are not currently exposed by the API. Additional explicitly authorised operations are planned for future versions.
 
 ### Requirements and compatibility
 
