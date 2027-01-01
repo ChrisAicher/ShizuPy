@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.3 (unreleased)
+## 0.1.3
 
 - Simplify startup and provide ordinary phone contacts to paired clients.
 - Add read-only installed package inventory.
