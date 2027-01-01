@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shizupy"
+version = "0.1.1"
+description = "Local, mutually authenticated Android status and contacts bridge for Termux and Pydroid"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["cryptography>=41"]
+keywords = ["android", "termux", "pydroid", "shizuku", "rish"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: Android",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.urls]
+Repository = "https://github.com/ChrisAicher/ShizuPy"
+Issues = "https://github.com/ChrisAicher/ShizuPy/issues"
+
+[project.scripts]
+shizupy = "shizupy:main"
+
+[tool.setuptools]
+packages = ["shizupy"]
