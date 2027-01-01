@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 (unreleased)
+
+- Simplify startup and provide ordinary phone contacts to paired clients.
+- Add read-only installed package inventory.
+- Standardise CLI output as JSON.
+
 ## 0.1.2
 
 - General-purpose structured contacts responses for explicitly authorised contact IDs.

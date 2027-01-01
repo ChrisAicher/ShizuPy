@@ -21,8 +21,8 @@ class Bridge(unittest.TestCase):
                 s.pair(role, root / "exchange")
         self.client = s.ShizuPy()
 
-    def serve(self, contact_ids=()):
-        server = s.Server(contact_ids, 0)
+    def serve(self):
+        server = s.Server(0)
         self.addCleanup(server.server_close)
         p = patch.object(s, "PORT", server.server_port)
         p.start()
@@ -30,28 +30,42 @@ class Bridge(unittest.TestCase):
         Thread(target=server.serve_forever, args=(.02,), daemon=True).start()
         self.addCleanup(server.shutdown)
 
-    def test_default(self):
+    def test_status(self):
         self.serve()
         with patch.object(s, "run", return_value="uid=2000(shell) gid=2000") as run:
-            self.assertFalse(self.client.status()["contacts_enabled"])
-            with self.assertRaisesRegex(RuntimeError, "404"):
-                self.client.contacts()
+            self.assertEqual(self.client.status(), {
+                "identity": "uid=2000(shell)", "contacts_enabled": True, "apps_enabled": True
+            })
             run.assert_called_once_with("id")
 
     def test_contacts(self):
-        self.serve((1,))
+        self.serve()
         with patch.object(s, "run", return_value=ROWS) as run:
             self.assertEqual(self.client.contacts(), [
-                {"contact_id": 1, "display_name": "Example A, B", "phone_number": "123"}
+                {"contact_id": 1, "display_name": "Example A, B", "phone_number": "123"},
+                {"contact_id": 2, "display_name": "Example C", "phone_number": "456"}
             ])
-            run.assert_called_once_with(s.PHONE_QUERY + ' --where "contact_id = 1"')
+            run.assert_called_once_with(s.PHONE_QUERY)
+
+    def test_apps(self):
+        self.serve()
+        with patch.object(s, "run", return_value="package:android\npackage:com.example.app\npackage:android") as run:
+            self.assertEqual(self.client.apps(), [
+                {"package_name": "android"}, {"package_name": "com.example.app"}
+            ])
+            run.assert_called_once_with("pm list packages")
+
+    def test_empty_phone_values(self):
+        self.assertEqual(s.parse_contacts(
+            "Row: 0 contact_id=1, data1=NULL, display_name=Example"
+        ), [])
 
     def test_no_contact(self):
-        self.assertEqual(s.parse_contacts("No result found.", 1), [])
+        self.assertEqual(s.parse_contacts("No result found."), [])
 
-    def test_bad_contact_ids(self):
+    def test_invalid_apps(self):
         with self.assertRaises(ValueError):
-            s.Server(("1 OR 1=1",), 0)
+            s.parse_apps("Permission denied")
 
     def test_untrusted(self):
         self.serve()

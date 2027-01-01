@@ -104,10 +104,11 @@ def run(command):
     return result.stdout
 
 
-def parse_contacts(data, contact_id):
+def parse_contacts(data):
     if data.strip() == "No result found.":
         return []
     records = set()
+    matched = False
     for line in data.splitlines():
         match = re.fullmatch(
             r"Row: \d+ contact_id=(\d+), data1=(.*?), display_name=(.*)", line
@@ -115,9 +116,10 @@ def parse_contacts(data, contact_id):
         if not match:
             continue
         cid, number, name = match.groups()
-        if int(cid) == contact_id and number not in ("", "NULL"):
+        matched = True
+        if number not in ("", "NULL"):
             records.add((int(cid), name, number))
-    if not records:
+    if not matched:
         raise ValueError("Unexpected provider response")
     return [
         {"contact_id": cid, "display_name": name, "phone_number": number}
@@ -125,12 +127,19 @@ def parse_contacts(data, contact_id):
     ]
 
 
-def read_contacts(contact_ids):
-    records = []
-    for contact_id in contact_ids:
-        query = f'{PHONE_QUERY} --where "contact_id = {contact_id}"'
-        records.extend(parse_contacts(run(query), contact_id))
-    return records
+def read_contacts():
+    return parse_contacts(run(PHONE_QUERY))
+
+
+def parse_apps(data):
+    packages = set()
+    for line in data.splitlines():
+        match = re.fullmatch(r"package:([a-zA-Z0-9_.]+)", line.strip())
+        if match:
+            packages.add(match.group(1))
+    if not packages:
+        raise ValueError("Unexpected package manager response")
+    return [{"package_name": package} for package in sorted(packages)]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -143,9 +152,11 @@ class Handler(BaseHTTPRequestHandler):
                 uid = run("id").split()[0]
                 if not uid.startswith("uid="):
                     raise ValueError
-                result = {"identity": uid, "contacts_enabled": bool(self.server.contact_ids)}
-            elif self.path == "/contacts" and bool(self.server.contact_ids):
-                result = read_contacts(self.server.contact_ids)
+                result = {"identity": uid, "contacts_enabled": True, "apps_enabled": True}
+            elif self.path == "/contacts":
+                result = read_contacts()
+            elif self.path == "/apps":
+                result = parse_apps(run("pm list packages"))
             else:
                 return self.send_error(404)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -160,10 +171,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(HTTPServer):
-    def __init__(self, contact_ids=(), port=PORT):
-        self.contact_ids = tuple(sorted(set(contact_ids)))
-        if any(type(cid) is not int or cid <= 0 for cid in self.contact_ids):
-            raise ValueError("Contact IDs must be positive integers")
+    def __init__(self, port=PORT):
         self.ctx = context("server")
         super().__init__((HOST, port), Handler)
 
@@ -194,25 +202,25 @@ class ShizuPy:
     def contacts(self):
         return self._get("/contacts")
 
+    def apps(self):
+        return self._get("/apps")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("pair").add_argument("role", choices=["client", "server"])
-    sub.add_parser("server").add_argument(
-        "--contact-id", type=int, action="append", default=[],
-        help="Permit reading the specified local contact; repeat for additional contacts"
-    )
+    sub.add_parser("server")
     sub.add_parser("status")
     sub.add_parser("contacts")
+    sub.add_parser("apps")
     args = parser.parse_args()
     if args.action == "pair":
         pair(args.role)
     elif args.action == "server":
-        with Server(args.contact_id) as server:
+        with Server() as server:
             print(f"ShizuPy listening on {HOST}:{PORT}", flush=True)
             server.serve_forever()
-    elif args.action == "status":
-        print(ShizuPy().status())
     else:
-        print(json.dumps(ShizuPy().contacts(), ensure_ascii=False, indent=2))
+        client = ShizuPy()
+        print(json.dumps(getattr(client, args.action)(), ensure_ascii=False, indent=2))

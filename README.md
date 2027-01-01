@@ -1,4 +1,4 @@
-# ShizuPy 0.1.2
+# ShizuPy
 
 **A local Python bridge to Shizuku** for **Pydroid 3** and **Termux**, using Rish on the Android device.
 
@@ -8,7 +8,7 @@
 - **Localhost only** — communication stays on the device.
 
 > [!IMPORTANT]
-> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Read-only access is limited to contacts explicitly selected by ID on the Termux server. A basic status check is also available. Arbitrary shell commands are not currently exposed by the API. Additional explicitly authorised operations are planned for future versions.
+> **Security scope:** The API exposes read-only Android phone contacts, installed package inventory and a status check to mutually authenticated local clients. Application data and arbitrary shell commands are not exposed.
 
 ### Requirements and compatibility
 
@@ -70,31 +70,30 @@ Start the local service in Termux:
 shizupy server
 ```
 
-By default, the server exposes the status operation only. To permit access to a
-specific local contact, start it with that contact's Android contact ID:
-
-```bash
-shizupy server --contact-id 42
-```
-
-Repeat `--contact-id` for additional authorised contacts. Contact access is read-only.
-Use only records you are authorised to access. Stop the service with Ctrl+C.
+Stop the service with Ctrl+C.
 
 In Pydroid:
 
 ```python
+import json
 from shizupy import ShizuPy
 
 phone = ShizuPy()
-print(phone.status())
-print(phone.contacts())
+print(json.dumps(phone.contacts(), indent=2, ensure_ascii=False))
+print(json.dumps(phone.apps(), indent=2, ensure_ascii=False))
 ```
 
-The contacts method returns structured records with `contact_id`,
-`display_name` and `phone_number`. It is only available when at least one contact
-ID has been authorised locally. Application-specific processing belongs in the
-client application. Update both Termux and Pydroid together when upgrading
-from versions with a different contact response format.
+The Python methods return JSON-compatible records. The CLI writes JSON directly:
+
+```bash
+shizupy status
+shizupy contacts
+shizupy apps
+```
+
+- **Contacts** returns `contact_id`, `display_name` and `phone_number` for local phone records.
+- **Apps** returns `package_name` for installed packages reported by the Android package manager, including system packages.
+- **Status** returns the connection's Android shell identity and available operations.
 
 The server binds to `127.0.0.1:8765` and accepts mutually authenticated TLS
 connections. A 502 indicates Rish or provider failure. Check `rish -c id` and

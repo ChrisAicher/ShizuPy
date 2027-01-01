@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shizupy"
-version = "0.1.2"
-description = "Local, mutually authenticated Android status and contacts bridge for Termux and Pydroid"
+version = "0.1.3"
+description = "Local, mutually authenticated Android bridge for Termux and Pydroid"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["cryptography>=41"]
