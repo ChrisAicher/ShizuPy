@@ -1,10 +1,27 @@
 # ShizuPy 0.1.1
 
-A local Android bridge from Pydroid 3 to an existing Termux Rish installation.
-Python 3.10+, cryptography 41+, TLS 1.3 and Ed25519 support are required on both sides.
-This is a preview release. A successful status check on Android 16 using Termux and Pydroid has been reported; contact-provider compatibility has not been verified across devices. The wheel contains pure Python. The cryptography dependency needs a compatible native build.
+**A local Python bridge to Shizuku** for **Pydroid 3** and **Termux**, using Rish on the Android device.
 
-ShizuPy is independent and is not affiliated with or endorsed by the Shizuku developers.
+- **Encrypted communication** — HTTPS with TLS 1.3 and mutual certificate authentication (mTLS).
+- **Automatic key generation** — Ed25519 keys kept in each application's private storage.
+- **Persistent pairing** — verify certificate fingerprints once, then reconnect without passwords.
+- **Localhost only** — communication stays on the device.
+
+> [!IMPORTANT]
+> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Contact access must be explicitly enabled on the Termux server. A basic status check is also available. Arbitrary shell commands are not exposed by the API.
+
+### Requirements and compatibility
+
+| Requirement | Details |
+| --- | --- |
+| **Python** | 3.10+ |
+| **Cryptography** | 41+ with compatible Android native build |
+| **TLS** | TLS 1.3 and Ed25519 support |
+| **Android** | Status check verified on Android 16 with Termux and Pydroid 3 |
+
+**Preview release.** Contact-provider compatibility across Android devices still needs testing. ShizuPy's wheel contains pure Python.
+
+*ShizuPy is an independent project and is not affiliated with or endorsed by the Shizuku developers.*
 
 ## Install on both sides
 
