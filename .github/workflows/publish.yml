@@ -3,10 +3,6 @@ name: Publish to PyPI
 on:
   release:
     types: [published]
-  push:
-    branches: [main]
-    paths:
-      - '.github/release-requests/v0.1.1'
   workflow_dispatch:
     inputs:
       version_tag:
@@ -18,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pypi-${{ github.event.release.tag_name || inputs.version_tag || 'v0.1.1' }}
+  group: pypi-${{ github.event.release.tag_name || inputs.version_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +32,7 @@ jobs:
 
       - name: Verify release version
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.version_tag || 'v0.1.1' }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.version_tag }}
         run: |
           python - <<'PY'
           import os
