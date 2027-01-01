@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Split the bridge into client, server and Android information modules.
+- Add local contact sources, contact creation and name/phone vCard import and export.
+- Add aggregate and per-app metadata, permissions and APK split export.
+- Add device, battery, storage, display, sensor, hardware, network, system and diagnostics modules.
+- Preserve the existing contacts and apps response formats.
+
 ## 0.1.3
 
 - Simplify startup and provide ordinary phone contacts to paired clients.

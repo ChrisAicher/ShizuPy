@@ -1,13 +1,11 @@
 """Authenticated local Android operations."""
 import argparse
-import http.client
 import json
 import os
 import re
 import ssl
 import subprocess
 from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from ipaddress import ip_address
 from pathlib import Path
 
@@ -96,114 +94,24 @@ def context(role):
     return ctx
 
 
-def run(command):
+def run(command, *, allow_empty=False):
     result = subprocess.run(["rish", "-c", command], stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, timeout=30, check=True)
-    if not result.stdout.strip():
+                            stderr=subprocess.STDOUT, text=True, timeout=180, check=True)
+    if "Error while accessing provider:" in result.stdout:
+        raise RuntimeError("Android provider request failed")
+    if not allow_empty and not result.stdout.strip():
         raise RuntimeError("Rish returned no output")
     return result.stdout
 
 
-def parse_contacts(data):
-    if data.strip() == "No result found.":
-        return []
-    records = set()
-    matched = False
-    for line in data.splitlines():
-        match = re.fullmatch(
-            r"Row: \d+ contact_id=(\d+), data1=(.*?), display_name=(.*)", line
-        )
-        if not match:
-            continue
-        cid, number, name = match.groups()
-        matched = True
-        if number not in ("", "NULL"):
-            records.add((int(cid), name, number))
-    if not matched:
-        raise ValueError("Unexpected provider response")
-    return [
-        {"contact_id": cid, "display_name": name, "phone_number": number}
-        for cid, name, number in sorted(records)
-    ]
+from .android import parse_apps, parse_contacts
+from .server import Server
+from .client import ShizuPy
 
 
 def read_contacts():
     return parse_contacts(run(PHONE_QUERY))
 
-
-def parse_apps(data):
-    packages = set()
-    for line in data.splitlines():
-        match = re.fullmatch(r"package:([a-zA-Z0-9_.]+)", line.strip())
-        if match:
-            packages.add(match.group(1))
-    if not packages:
-        raise ValueError("Unexpected package manager response")
-    return [{"package_name": package} for package in sorted(packages)]
-
-
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_GET(self):
-        try:
-            if self.path == "/status":
-                uid = run("id").split()[0]
-                if not uid.startswith("uid="):
-                    raise ValueError
-                result = {"identity": uid, "contacts_enabled": True, "apps_enabled": True}
-            elif self.path == "/contacts":
-                result = read_contacts()
-            elif self.path == "/apps":
-                result = parse_apps(run("pm list packages"))
-            else:
-                return self.send_error(404)
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            return self.send_error(502, "Check Termux Rish and provider access")
-        body = json.dumps(result).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-
-class Server(HTTPServer):
-    def __init__(self, port=PORT):
-        self.ctx = context("server")
-        super().__init__((HOST, port), Handler)
-
-    def get_request(self):
-        sock, addr = super().get_request()
-        sock.settimeout(5)
-        return self.ctx.wrap_socket(sock, server_side=True), addr
-
-
-class ShizuPy:
-    def pair(self):
-        pair("client")
-
-    def _get(self, path):
-        conn = http.client.HTTPSConnection(HOST, PORT, context=context("client"), timeout=40)
-        try:
-            conn.request("GET", path)
-            response = conn.getresponse()
-            if response.status != 200:
-                raise RuntimeError(f"{response.status} {response.reason}")
-            return json.loads(response.read())
-        finally:
-            conn.close()
-
-    def status(self):
-        return self._get("/status")
-
-    def contacts(self):
-        return self._get("/contacts")
-
-    def apps(self):
-        return self._get("/apps")
 
 
 def main():
@@ -211,9 +119,19 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("pair").add_argument("role", choices=["client", "server"])
     sub.add_parser("server")
-    sub.add_parser("status")
-    sub.add_parser("contacts")
-    sub.add_parser("apps")
+    for action in ("status", "contacts", "apps", "sources"):
+        sub.add_parser(action)
+    sub.add_parser("apps-info")
+    sub.add_parser("app-info").add_argument("package")
+    sub.add_parser("permissions").add_argument("package", nargs="?")
+    sub.add_parser("import-vcard").add_argument("source")
+    sub.add_parser("export-vcard").add_argument("destination")
+    apk = sub.add_parser("export-apk")
+    apk.add_argument("package")
+    apk.add_argument("destination")
+    for action in ("device", "battery", "storage", "display", "sensors", "hardware",
+                   "network", "system", "diagnostics"):
+        sub.add_parser(action)
     args = parser.parse_args()
     if args.action == "pair":
         pair(args.role)
@@ -223,4 +141,24 @@ def main():
             server.serve_forever()
     else:
         client = ShizuPy()
-        print(json.dumps(getattr(client, args.action)(), ensure_ascii=False, indent=2))
+        if args.action == "apps-info":
+            result = client.get_apps()
+        elif args.action == "permissions":
+            from .apps import get_permissions
+            result = get_permissions(args.package, client)
+        elif args.action == "import-vcard":
+            from .contacts import import_vcard
+            result = import_vcard(args.source, client)
+        elif args.action == "export-vcard":
+            from .contacts import export_vcard
+            result = str(export_vcard(args.destination, client=client))
+        elif args.action == "app-info":
+            result = client.app_info(args.package)
+        elif args.action == "export-apk":
+            result = str(client.export_apk(args.package, args.destination))
+        elif args.action in ("device", "battery", "storage", "display", "sensors", "hardware",
+                             "network", "system", "diagnostics"):
+            result = client._get("/device/" + args.action)
+        else:
+            result = getattr(client, args.action)()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
