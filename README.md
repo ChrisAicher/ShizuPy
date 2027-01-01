@@ -25,20 +25,30 @@
 
 ## Install on both sides
 
-Download the wheel to Download. In each app's terminal run
+**[Available on PyPI](https://pypi.org/project/shizupy/)**
 
-    python -m pip install /storage/emulated/0/Download/shizupy-0.1.1-py3-none-any.whl
+```bash
+pip install shizupy
+```
 
-On Termux, install the native dependency from the package repository first:
+Android may require a prebuilt native `cryptography` dependency.
 
-    pkg install python python-cryptography
-    python -m pip install --no-deps /storage/emulated/0/Download/shizupy-0.1.1-py3-none-any.whl
+**Termux**
 
-In Pydroid, use a compatible prebuilt cryptography package (version 41 or newer)
-if pip cannot build it, then use the same wheel installation command. Rish is
-needed only in Termux.
-Allow both apps access to /storage/emulated/0/PYTHON. Confirm rish -c id works in Termux.
-Keep executable scripts in trusted private storage. A modified script running inside either app could access its keys.
+```bash
+pkg install python python-cryptography
+python -m pip install --no-deps shizupy
+```
+
+**Pydroid 3**
+
+Use a compatible prebuilt `cryptography` package (version 41 or newer) if pip
+cannot build it, then run `python -m pip install --no-deps shizupy`.
+
+Rish is needed only in Termux. Allow both apps access to
+`/storage/emulated/0/PYTHON` for exchanging public certificates.
+Confirm `rish -c id` works in Termux. Keep executable scripts in trusted private
+storage, since modified scripts running within either app could access its keys.
 
 ## Pair once
 
