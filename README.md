@@ -86,4 +86,4 @@ A 502 indicates Rish or provider failure. Check rish -c id and Shizuku permissio
 Run python -m unittest discover -s tests from the unpacked source with dependencies installed.
 Tests use real loopback TLS and simulated Android output.
 To build and validate releases use python -m pip install build twine then python -m build and python -m twine check dist/*.
-See RELEASE.md for the manual release checklist, CHANGELOG.md for version history and SECURITY.md for security guidance. No public release has been uploaded.
+See RELEASE.md for the release checklist, CHANGELOG.md for version history and SECURITY.md for security guidance. The release workflow publishes approved versioned GitHub releases through PyPI Trusted Publishing.
