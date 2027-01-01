@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.coverage
+.codex/
+.shizupy/
+*.pem
+*.key
+.pypirc
+.env
+release-dist/
+*.bundle
+*-repo.zip
