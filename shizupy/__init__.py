@@ -6,7 +6,6 @@ import os
 import re
 import ssl
 import subprocess
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from ipaddress import ip_address
@@ -20,9 +19,8 @@ from cryptography.x509.oid import ExtendedKeyUsageOID as Usage, NameOID
 HOST = "127.0.0.1"
 PORT = 8765
 SHARED = Path("/storage/emulated/0/PYTHON")
-QUERY = ("content query --uri content://com.android.contacts/data "
-         "--projection contact_id:mimetype:data1:display_name "
-         """--where "mimetype LIKE '%/phone_v2' OR mimetype LIKE '%.profile'" """)
+PHONE_QUERY = ("content query --uri content://com.android.contacts/data/phones "
+               "--projection contact_id:data1:display_name")
 
 
 def directory(role):
@@ -106,29 +104,33 @@ def run(command):
     return result.stdout
 
 
-def contacts(data, prefix):
+def parse_contacts(data, contact_id):
     if data.strip() == "No result found.":
         return []
-    phones, apps = set(), defaultdict(set)
-    rows = 0
+    records = set()
     for line in data.splitlines():
-        match = re.fullmatch(r"Row: \d+ contact_id=(\d+), mimetype=([^,]+), data1=(.*?), display_name=(.*)", line)
+        match = re.fullmatch(
+            r"Row: \d+ contact_id=(\d+), data1=(.*?), display_name=(.*)", line
+        )
         if not match:
             continue
-        rows += 1
-        cid, mime, number, name = match.groups()
-        mime = mime.lower()
-        if mime.endswith("/phone_v2") and name.startswith(prefix) and number not in ("", "NULL"):
-            phones.add((cid, name, number))
-        elif mime.endswith(".profile"):
-            for app, flag in (("telegram", "T"), ("whatsapp", "W")):
-                if app in mime:
-                    apps[cid].add(flag)
-    if not rows:
+        cid, number, name = match.groups()
+        if int(cid) == contact_id and number not in ("", "NULL"):
+            records.add((int(cid), name, number))
+    if not records:
         raise ValueError("Unexpected provider response")
-    return sorted({"{%s%s} %s %s" % ("T" if "T" in apps[c] else "-",
-                                     "W" if "W" in apps[c] else "-", n, p)
-                   for c, n, p in phones if apps[c]})
+    return [
+        {"contact_id": cid, "display_name": name, "phone_number": number}
+        for cid, name, number in sorted(records)
+    ]
+
+
+def read_contacts(contact_ids):
+    records = []
+    for contact_id in contact_ids:
+        query = f'{PHONE_QUERY} --where "contact_id = {contact_id}"'
+        records.extend(parse_contacts(run(query), contact_id))
+    return records
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -141,9 +143,9 @@ class Handler(BaseHTTPRequestHandler):
                 uid = run("id").split()[0]
                 if not uid.startswith("uid="):
                     raise ValueError
-                result = {"identity": uid, "contacts_enabled": self.server.prefix is not None}
-            elif self.path == "/contacts" and self.server.prefix is not None:
-                result = contacts(run(QUERY), self.server.prefix)
+                result = {"identity": uid, "contacts_enabled": bool(self.server.contact_ids)}
+            elif self.path == "/contacts" and bool(self.server.contact_ids):
+                result = read_contacts(self.server.contact_ids)
             else:
                 return self.send_error(404)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -158,8 +160,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(HTTPServer):
-    def __init__(self, prefix=None, port=PORT):
-        self.prefix = prefix
+    def __init__(self, contact_ids=(), port=PORT):
+        self.contact_ids = tuple(sorted(set(contact_ids)))
+        if any(type(cid) is not int or cid <= 0 for cid in self.contact_ids):
+            raise ValueError("Contact IDs must be positive integers")
         self.ctx = context("server")
         super().__init__((HOST, port), Handler)
 
@@ -195,18 +199,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("pair").add_argument("role", choices=["client", "server"])
-    sub.add_parser("server").add_argument("--contacts-prefix", help="Enable contacts for this name prefix")
+    sub.add_parser("server").add_argument(
+        "--contact-id", type=int, action="append", default=[],
+        help="Permit reading the specified local contact; repeat for additional contacts"
+    )
     sub.add_parser("status")
     sub.add_parser("contacts")
     args = parser.parse_args()
     if args.action == "pair":
         pair(args.role)
     elif args.action == "server":
-        with Server(args.contacts_prefix) as server:
+        with Server(args.contact_id) as server:
             print(f"ShizuPy listening on {HOST}:{PORT}", flush=True)
             server.serve_forever()
     elif args.action == "status":
         print(ShizuPy().status())
     else:
-        for line in ShizuPy().contacts():
-            print(line)
+        print(json.dumps(ShizuPy().contacts(), ensure_ascii=False, indent=2))

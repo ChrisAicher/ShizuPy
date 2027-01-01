@@ -1,4 +1,4 @@
-# ShizuPy 0.1.1
+# ShizuPy 0.1.2
 
 **A local Python bridge to Shizuku** for **Pydroid 3** and **Termux**, using Rish on the Android device.
 
@@ -8,7 +8,7 @@
 - **Localhost only** — communication stays on the device.
 
 > [!IMPORTANT]
-> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Contact access must be explicitly enabled on the Termux server. A basic status check is also available. Arbitrary shell commands are not currently exposed by the API. Additional explicitly authorised operations are planned for future versions.
+> **Security scope:** The **Android Contacts Provider** is currently the only supported Android data interface. Read-only access is limited to contacts explicitly selected by ID on the Termux server. A basic status check is also available. Arbitrary shell commands are not currently exposed by the API. Additional explicitly authorised operations are planned for future versions.
 
 ### Requirements and compatibility
 
@@ -64,32 +64,41 @@ Certificates last 365 days. To revoke access stop the server, remove its peer.pe
 
 ## Use
 
-In Termux start the foreground service for the current session
+Start the local service in Termux:
 
-    python -m shizupy server --contacts-prefix Prefix
+```bash
+shizupy server
+```
 
-Omit the option for status only. Keep Shizuku and Termux running. Stop with Ctrl+C.
-For background operation after pairing, use this in Termux
+By default, the server exposes the status operation only. To permit access to a
+specific local contact, start it with that contact's Android contact ID:
 
-    nohup python -m shizupy server --contacts-prefix Prefix > "$HOME/.shizupy/server.log" 2>&1 &
+```bash
+shizupy server --contact-id 42
+```
 
-Android may terminate background processes. Restart the server if needed.
+Repeat `--contact-id` for additional authorised contacts. Contact access is read-only.
+Use only records you are authorised to access. Stop the service with Ctrl+C.
 
-In Pydroid
+In Pydroid:
 
-    from shizupy import ShizuPy
+```python
+from shizupy import ShizuPy
 
-    phone = ShizuPy()
-    print(phone.status())
-    for line in phone.contacts():
-        print(line)
+phone = ShizuPy()
+print(phone.status())
+print(phone.contacts())
+```
 
-The server binds to 127.0.0.1 port 8765 and accepts only mutually authenticated TLS connections.
-Only fixed status and opt-in contacts operations are available. The prefix is case-sensitive and set in Termux.
-The server reads phone and profile rows, filters locally and returns matching lines such as {TW} Prefix Alice 123.
-T and W indicate Telegram and WhatsApp records for the aggregate contact. All its numbers inherit these flags.
-These are not individual registration checks. Sync settings, provider output variations and multiline fields can affect results.
-A 502 indicates Rish or provider failure. Check rish -c id and Shizuku permissions in Termux.
+The contacts method returns structured records with `contact_id`,
+`display_name` and `phone_number`. It is only available when at least one contact
+ID has been authorised locally. Application-specific processing belongs in the
+client application. Update both Termux and Pydroid together when upgrading
+from versions with a different contact response format.
+
+The server binds to `127.0.0.1:8765` and accepts mutually authenticated TLS
+connections. A 502 indicates Rish or provider failure. Check `rish -c id` and
+Shizuku permissions in Termux. Android may terminate background processes.
 
 ## Development
 

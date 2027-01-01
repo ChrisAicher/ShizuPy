@@ -7,8 +7,8 @@ the local Termux server. Keep Shizuku and Termux under your control.
 - Compare complete certificate fingerprints during initial pairing.
 - Never share or commit private keys. Public certificates exchanged via shared
   storage are untrusted until their fingerprints are verified.
-- Contacts access is optional and should be used only for contact data you
-  are authorised to access. Results may contain private phone numbers.
+- Read-only contacts access is opt-in and limited to contact IDs explicitly
+  authorised when starting the local server. Results may contain private phone numbers.
 - The API has a fixed operation set. It accepts no request-supplied shell
   commands.
 - Stop the server when not needed. Revocation and renewal require restarting it.

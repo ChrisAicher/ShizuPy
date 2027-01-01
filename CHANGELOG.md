@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- General-purpose structured contacts responses for explicitly authorised contact IDs.
+- Keep application-specific processing outside the bridge.
+- Contact response format and server option changed. Upgrade both endpoints together.
+
 ## 0.1.1
 
 - Correctly capture Rish output whether it arrives on stdout or stderr.

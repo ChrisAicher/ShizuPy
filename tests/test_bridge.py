@@ -5,10 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shizupy as s
 
-ROWS = """Row: 0 contact_id=1, mimetype=vnd/whatsapp.profile, data1=NULL, display_name=A
-Row: 1 contact_id=1, mimetype=vnd/phone_v2, data1=123, display_name=Prefix A, B
-Row: 2 contact_id=1, mimetype=vnd/telegram.profile, data1=NULL, display_name=A
-Row: 3 contact_id=2, mimetype=vnd/phone_v2, data1=456, display_name=Prefix C"""
+ROWS = """Row: 0 contact_id=1, data1=123, display_name=Example A, B
+Row: 1 contact_id=2, data1=456, display_name=Example C"""
 
 class Bridge(unittest.TestCase):
     def setUp(self):
@@ -23,8 +21,8 @@ class Bridge(unittest.TestCase):
                 s.pair(role, root / "exchange")
         self.client = s.ShizuPy()
 
-    def serve(self, prefix=None):
-        server = s.Server(prefix, 0)
+    def serve(self, contact_ids=()):
+        server = s.Server(contact_ids, 0)
         self.addCleanup(server.server_close)
         p = patch.object(s, "PORT", server.server_port)
         p.start()
@@ -41,10 +39,19 @@ class Bridge(unittest.TestCase):
             run.assert_called_once_with("id")
 
     def test_contacts(self):
-        self.serve("Prefix")
-        with patch.object(s, "run", return_value=ROWS):
-            self.assertEqual(self.client.contacts(), ["{TW} Prefix A, B 123"])
-        self.assertEqual(s.contacts(ROWS, "prefix"), [])
+        self.serve((1,))
+        with patch.object(s, "run", return_value=ROWS) as run:
+            self.assertEqual(self.client.contacts(), [
+                {"contact_id": 1, "display_name": "Example A, B", "phone_number": "123"}
+            ])
+            run.assert_called_once_with(s.PHONE_QUERY + ' --where "contact_id = 1"')
+
+    def test_no_contact(self):
+        self.assertEqual(s.parse_contacts("No result found.", 1), [])
+
+    def test_bad_contact_ids(self):
+        with self.assertRaises(ValueError):
+            s.Server(("1 OR 1=1",), 0)
 
     def test_untrusted(self):
         self.serve()
